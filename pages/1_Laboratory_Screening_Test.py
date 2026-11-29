@@ -11,7 +11,7 @@ from thalab.core import (
     analyze_dataframe, analyze_screening, analyze_screening_csv, critical_hb_flag, example_screening_dataframe,
 )
 from thalab.ml import ML_FEATURE_COLUMNS, similarity_from_features
-from thalab.pdf_report import build_pdf_report
+from thalab.pdf_report import report_download_options
 from thalab.reporting import report_sections, screening_report_json, screening_report_markdown
 from thalab.styles import disclaimer, hero, metric_card, pills, production_footer, section, symbol, top_navigation
 from thalab.viz import batch_mcv_hba2_scatter, batch_risk_distribution, population_sankey, score_heatmap
@@ -526,8 +526,9 @@ def review_report(result) -> None:
     """)
     pdf_col, md_col, json_col = st.columns(3)
     pdf_col.download_button(
-        "ดาวน์โหลดรายงาน PDF", build_pdf_report("Laboratory Screening", "Thalassemia laboratory consult report", sections),
-        f"{result.sample_id}_thal_consult.pdf", "application/pdf", icon=":material/picture_as_pdf:", type="primary",
+        **report_download_options("Laboratory Screening", "Thalassemia laboratory consult report", sections,
+                                  f"{result.sample_id}_thal_consult.pdf", "ดาวน์โหลดรายงาน PDF"),
+        icon=":material/download:", type="primary",
     )
     md_col.download_button(
         "รายงาน Markdown", report.encode("utf-8"), f"{result.sample_id}_thal_consult.md",

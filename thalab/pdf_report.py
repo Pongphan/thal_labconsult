@@ -6,18 +6,13 @@ from io import BytesIO
 from pathlib import Path
 from xml.sax.saxutils import escape
 
-import reportlab
-from reportlab.lib import colors
-from reportlab.lib.pagesizes import A4
-from reportlab.lib.styles import ParagraphStyle
-from reportlab.lib.units import mm
-from reportlab.pdfbase import pdfmetrics
-from reportlab.pdfbase.ttfonts import TTFont
-from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
-
 
 @lru_cache(maxsize=1)
 def _report_fonts() -> tuple[str, str]:
+    import reportlab
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
+
     bundled = Path(reportlab.__file__).parent / "fonts"
     for regular, bold in [
         (Path("C:/Windows/Fonts/tahoma.ttf"), Path("C:/Windows/Fonts/tahomabd.ttf")),
@@ -33,6 +28,12 @@ def _report_fonts() -> tuple[str, str]:
 
 
 def build_pdf_report(title: str, subtitle: str, sections: list[tuple[str, list[str]]]) -> bytes:
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import ParagraphStyle
+    from reportlab.lib.units import mm
+    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
+
     regular, bold = _report_fonts()
     output = BytesIO()
     document = SimpleDocTemplate(output, pagesize=A4, leftMargin=20*mm, rightMargin=20*mm,
@@ -63,3 +64,33 @@ def build_pdf_report(title: str, subtitle: str, sections: list[tuple[str, list[s
             story.append(Paragraph(escape(str(line)).replace("\n", "<br/>"), body))
     document.build(story, onFirstPage=draw_chrome, onLaterPages=draw_chrome)
     return output.getvalue()
+
+
+def report_download_options(title: str, subtitle: str, sections: list[tuple[str, list[str]]],
+                            file_name: str, label: str) -> dict[str, str | bytes]:
+    try:
+        data = build_pdf_report(title, subtitle, sections)
+    except ModuleNotFoundError as error:
+        if (error.name or "").split(".", 1)[0] != "reportlab":
+            raise
+    else:
+        return dict(label=label, data=data, file_name=file_name, mime="application/pdf")
+
+    instructions = "เปิดไฟล์นี้ในเบราว์เซอร์ แล้วเลือกพิมพ์ → บันทึกเป็น PDF"
+    parts = [
+        '<!doctype html><html lang="th"><head><meta charset="utf-8">',
+        f'<title>{escape(title)}</title>',
+        '<style>@page{size:A4;margin:18mm}body{max-width:52rem;margin:2rem auto;padding:0 1rem;'
+        'font:1rem/1.55 Tahoma,sans-serif;color:#292329;overflow-wrap:anywhere}'
+        'h1,h2{color:#831329;break-after:avoid}li{white-space:pre-wrap}'
+        '@media print{.print-help{display:none}body{margin:0;padding:0}}</style></head><body>',
+        f'<p class="print-help">{instructions}</p><header><p>ThalLink Laboratory</p>',
+        f'<h1>{escape(title)}</h1><p>{escape(subtitle)}</p></header>',
+    ]
+    for heading, lines in sections:
+        parts.append(f'<section><h2>{escape(heading)}</h2><ul>')
+        parts.extend(f'<li>{escape(str(line))}</li>' for line in lines)
+        parts.append('</ul></section>')
+    parts.append('<footer>Laboratory decision support | Research prototype</footer></body></html>')
+    return dict(label="ดาวน์โหลดรายงานสำหรับพิมพ์ (HTML)", data="".join(parts).encode("utf-8"),
+                file_name=file_name.removesuffix(".pdf") + ".html", mime="text/html", help=instructions)

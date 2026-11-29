@@ -6,7 +6,7 @@ import streamlit as st
 from thalab.pcr_workflow import (CALLS, GENOTYPES, METHODS, PANEL, available_targets,
                                  evidence_digest, parse_csv, review_rows)
 from thalab.standalone_genetics import RULE_VERSION, VALIDATION_STATUS, genotype_text, inheritance_assessment, interpret_genotype, normalize_genotype
-from thalab.pdf_report import build_pdf_report
+from thalab.pdf_report import report_download_options
 from thalab.reporting import to_json_bytes
 
 MODE_LABELS = {
@@ -496,7 +496,11 @@ def _report_screen(case):
     if back.button("ย้อนกลับไปแก้ไข", key="standalone_report_back", icon=":material/edit:"):
         _go(case, 4 if case.get("standalone_assessment_type") == "Individual" else 5)
     json_col.download_button("ส่งออก JSON", to_json_bytes(payload), "thalink_molecular_assessment.json", "application/json")
-    pdf_col.download_button("ดาวน์โหลด PDF", build_pdf_report("ใบรายงานผลการตรวจทางอณูพันธุศาสตร์", payload["report_status"], sections), "thalink_molecular_assessment.pdf", "application/pdf", type="primary")
+    pdf_col.download_button(
+        **report_download_options("ใบรายงานผลการตรวจทางอณูพันธุศาสตร์", payload["report_status"],
+                                  sections, "thalink_molecular_assessment.pdf", "ดาวน์โหลด PDF"),
+        type="primary",
+    )
     if reset.button("เริ่มการประเมินใหม่", key="standalone_reset"):
         case["standalone_reset_pending"] = True
     if case.get("standalone_reset_pending"):

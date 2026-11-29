@@ -7,6 +7,7 @@ from datetime import datetime
 
 import streamlit as st
 
+from thalab.pdf_report import report_download_options
 from thalab.pcr_workflow import (
     CAP_DECISIONS, PANEL, available_targets, compatible_genotypes, evidence_digest,
     parse_csv, review_rows,
@@ -581,7 +582,6 @@ def _summary_report(case):
     st.caption(f"Rule version {RULE_VERSION} · {VALIDATION_STATUS} · clinical review required")
     st.download_button("ส่งออก JSON", data=json.dumps(summary, ensure_ascii=False, indent=2),
                        file_name="thalink_laboratory_assessment.json", mime="application/json", key="lab_json_export")
-    from thalab.pdf_report import build_pdf_report
     sections = [("Assessment", [f"Type: {summary['assessment_type']}", f"Rule: {RULE_VERSION}",
                                 f"Panel: {PANEL_PROVENANCE['revision']}", PANEL_PROVENANCE["review_scope"]])]
     for person in _people(case):
@@ -617,8 +617,11 @@ def _summary_report(case):
             sections.append((f"{LAB_GENES[gene]} reproductive risk", lines))
     sections.append(("Predefined review guidance", summary["predefined_review_guidance"]))
     sections.append(("Limitations", summary["limitations"]))
-    st.download_button("ดาวน์โหลด PDF", data=build_pdf_report("ThalLink Laboratory Assessment", summary["clinical_review_status"], sections),
-                       file_name="thalink_laboratory_assessment.pdf", mime="application/pdf", key="lab_pdf_export")
+    st.download_button(
+        **report_download_options("ThalLink Laboratory Assessment", summary["clinical_review_status"],
+                                  sections, "thalink_laboratory_assessment.pdf", "ดาวน์โหลด PDF"),
+        key="lab_pdf_export",
+    )
 
 
 def render_laboratory(case):
