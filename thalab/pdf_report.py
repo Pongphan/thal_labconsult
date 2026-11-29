@@ -2,9 +2,14 @@
 from __future__ import annotations
 
 from functools import lru_cache
+from importlib.util import find_spec
 from io import BytesIO
 from pathlib import Path
+import sys
 from xml.sax.saxutils import escape
+
+
+_RENDERER_WHEEL = Path(__file__).resolve().parents[1] / "vendor" / "reportlab-4.5.1-py3-none-any.whl"
 
 
 @lru_cache(maxsize=1)
@@ -28,6 +33,13 @@ def _report_fonts() -> tuple[str, str]:
 
 
 def build_pdf_report(title: str, subtitle: str, sections: list[tuple[str, list[str]]]) -> bytes:
+    # Cloud can update source files while its Python environment still lacks ReportLab.
+    # This official pure-Python wheel can be imported directly without a runtime install.
+    if find_spec("reportlab") is None and _RENDERER_WHEEL.is_file():
+        wheel_path = str(_RENDERER_WHEEL)
+        if wheel_path not in sys.path:
+            sys.path.append(wheel_path)
+
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import ParagraphStyle

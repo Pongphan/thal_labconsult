@@ -1,6 +1,9 @@
 import builtins
 from importlib.util import find_spec
 from pathlib import Path
+import subprocess
+import sys
+from textwrap import dedent
 import unittest
 from unittest.mock import patch
 
@@ -35,6 +38,36 @@ class ReportDependencyTests(unittest.TestCase):
         self.assertEqual(download["label"], "ดาวน์โหลด PDF")
         self.assertTrue(download["data"].startswith(b"%PDF-"))
         self.assertTrue(download["data"].rstrip().endswith(b"%%EOF"))
+
+    def test_bundled_wheel_supplies_renderer_in_a_fresh_cloud_process(self):
+        script = dedent("""
+            from importlib.machinery import PathFinder
+            from importlib.util import find_spec
+            from pathlib import Path
+            import sys
+            from unittest.mock import patch
+
+            wheel = next(Path("vendor").resolve().glob("reportlab-*.whl"))
+            original_find = PathFinder.find_spec
+
+            def search_without_installed_reportlab(name, path=None, target=None):
+                if name == "reportlab":
+                    path = [entry for entry in sys.path if entry == str(wheel)]
+                return original_find(name, path, target)
+
+            with patch.object(PathFinder, "find_spec", staticmethod(search_without_installed_reportlab)):
+                assert find_spec("reportlab") is None
+                from thalab.pdf_report import report_download_options
+                result = report_download_options("รายงาน", "ThalLink", [("ผลตรวจ", ["HbE"])],
+                                                 "case.pdf", "ดาวน์โหลด PDF")
+                assert result["mime"] == "application/pdf"
+                assert result["data"].startswith(b"%PDF-") and result["data"].rstrip().endswith(b"%%EOF")
+                import reportlab
+                assert wheel in Path(reportlab.__file__).parents, reportlab.__file__
+        """)
+        process = subprocess.run([sys.executable, "-c", script], cwd=ROOT, capture_output=True,
+                                 text=True, encoding="utf-8", errors="replace", timeout=30)
+        self.assertEqual(process.returncode, 0, process.stderr)
 
     @patch("builtins.__import__", new=without_reportlab)
     def test_printable_html_retains_and_escapes_all_report_fields(self):

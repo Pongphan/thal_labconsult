@@ -19,6 +19,8 @@ streamlit run app.py
 
 To verify the installation, run `python -m unittest discover -s tests` from the project directory. This exercises the screening and PCR workflows and runs the bundled checkpoint on a sample smear.
 
+PDF exports normally use the installed ReportLab package. If a Cloud worker receives new app files before installing the PDF dependency, the app can load the official pure-Python wheel from `vendor/` on demand. Its BSD license is included inside the wheel. The SHA-256 of the bundled wheel is `06fce8cb56c83307cfa4909cdf4e6a2ddbb44e5d6ef4d2edca896d7e9769f091`. [ReportLab 4.5.1 on PyPI](https://pypi.org/project/reportlab/4.5.1/#files)
+
 ## Modules
 
 - **Home** — module navigation, intended scope, and privacy information.
