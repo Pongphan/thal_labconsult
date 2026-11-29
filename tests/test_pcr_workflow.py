@@ -96,7 +96,8 @@ class PcrNavigationTests(unittest.TestCase):
     def lab(self, people, method="RFLP"):
         app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=20).run()
         app.switch_page(PCR_PAGE).run()
-        app.toggle(key="pcr_standalone_mode").set_value(False).run()
+        self.assertFalse(any(widget.label == "Stand-alone Mode" for widget in app.toggle))
+        app.button(key="pcr_switch_workflow").click().run()
         mode = "Couple" if len(people) == 2 else "Individual"
         app.radio(key="lab_assessment_choice").set_value(mode).run()
         app.button(key="lab_next_1").click().run()

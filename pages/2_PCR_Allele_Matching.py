@@ -9,10 +9,10 @@ from thalab.molecular_ui import render_standard_pcr, render_standalone
 st.set_page_config(page_title="PCR Allele Matching | ThalLink", page_icon="🧬", layout="wide", initial_sidebar_state="auto")
 top_navigation("PCR Allele Matching")
 st.html('<div class="pcr-shell" aria-hidden="true"></div>')
-report_view = (
-    st.session_state.get("pcr_standalone_mode", True)
-    and st.session_state.get("pcr_assessment_data", {}).get("standalone_step") == 6
+use_genotypes = st.session_state.setdefault(
+    "pcr_use_genotypes", st.session_state.get("pcr_standalone_mode", True)
 )
+report_view = use_genotypes and st.session_state.get("pcr_assessment_data", {}).get("standalone_step") == 6
 if not report_view:
     st.html(
         '<div class="pcr-page-heading">'
@@ -70,9 +70,6 @@ st.markdown("""
 .st-key-pcr_bottom_action button:disabled {opacity:.45}
 .pcr-grow {height:1px}
 .st-key-pcr_page [data-testid="stVerticalBlock"] > div:has(.pcr-grow) {flex:1 1 auto;min-height:16px}
-.st-key-pcr_standalone_toggle {position:fixed;top:8px;right:24px;z-index:1000005;width:auto!important;color:#fff}
-.st-key-pcr_standalone_toggle label,.st-key-pcr_standalone_toggle [data-testid="stWidgetLabel"],.st-key-pcr_standalone_toggle [data-testid="stWidgetLabel"] * {color:#fff!important}
-.st-key-pcr_standalone_toggle [data-testid="stTooltipIcon"] {filter:brightness(0) invert(1)}
 body:has(.pcr-shell) .tl-privacy {display:none!important}
 .tl-footer {margin-top:0;border-color:#e2e8f0}
 [data-testid="stDataFrame"] {max-width:100%;overflow:hidden;border-radius:8px}
@@ -91,20 +88,17 @@ standalone_case = st.session_state.setdefault("pcr_assessment_data", {
 standalone_case.setdefault("standalone_step", 1)
 standalone_case.setdefault("standalone_assessment_type", None)
 laboratory_case = st.session_state.setdefault("pcr_laboratory_data", {})
-st.session_state.setdefault("pcr_standalone_mode", True)
-
-with st.container(key="pcr_standalone_toggle"):
-    mode = st.toggle(
-        "Stand-alone Mode",
-        key="pcr_standalone_mode",
-        help="เปิดเพื่อประเมินจาก Genotype ที่ยืนยันแล้วโดยตรง · ปิดเพื่อเข้าสู่ workflow ห้องปฏิบัติการสำหรับกรอกผลหรืออัปโหลด CSV",
-    )
 
 with st.container(key="pcr_page"):
-    if mode:
+    if use_genotypes:
         render_standalone(standalone_case)
     else:
         render_standard_pcr(laboratory_case)
-    if not (mode and standalone_case.get("standalone_step", 1) == 1):
+    if not (use_genotypes and standalone_case.get("standalone_step", 1) == 1):
         st.html('<div class="pcr-grow" aria-hidden="true"></div>')
+    st.button(
+        "กรอกผล PCR หรืออัปโหลด CSV" if use_genotypes else "ใช้จีโนไทป์ที่ยืนยันแล้ว",
+        key="pcr_switch_workflow", type="tertiary",
+        on_click=st.session_state.update, kwargs={"pcr_use_genotypes": not use_genotypes},
+    )
     production_footer()

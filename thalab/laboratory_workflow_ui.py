@@ -86,7 +86,7 @@ def _init(case):
 
 def _assessment_selection(case):
     st.subheader("1 · Assessment Selection")
-    st.caption("เมื่อปิด Stand-alone Mode สามารถกรอกผล PCR ด้วยตนเองหรืออัปโหลดไฟล์ CSV ได้")
+    st.caption("กรอกผล PCR ด้วยตนเองหรืออัปโหลดไฟล์ CSV")
     choice = st.radio("รูปแบบการประเมิน", ["Individual", "Couple"], horizontal=True,
                       index=["Individual", "Couple"].index(case["lab_assessment_type"])
                       if case.get("lab_assessment_type") in {"Individual", "Couple"} else None,
@@ -99,7 +99,6 @@ def _assessment_selection(case):
         else:
             case["lab_people"].setdefault("B", {"patient": {}, "tests": {}, "methods": {}})
         _invalidate(case, "assessment")
-    st.caption("โหมดห้องปฏิบัติการบันทึกข้อมูลแยกจาก Stand-alone Mode")
     return choice is not None
 
 
