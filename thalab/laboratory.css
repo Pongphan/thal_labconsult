@@ -39,6 +39,8 @@
   box-shadow: 0 2px 7px #4f001525; font-family: var(--tl-font);
 }
 .tl-brand, .tl-session, .tl-guide h2 {display: flex; align-items: center;}
+/* Cloud workers may retain the previous Python header after loading the new stylesheet. */
+.tl-masthead > .tl-privacy {display: none;}
 .tl-brand {gap: .65rem; font-size: 1.22rem; letter-spacing: -.025em; font-weight: 500;}
 .tl-brand strong {font-size: 1.7rem; font-weight: 750;}
 .tl-brand-line {width: 1px; height: 1.35rem; background: #ffffff68;}
