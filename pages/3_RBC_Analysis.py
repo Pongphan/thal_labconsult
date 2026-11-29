@@ -3,6 +3,8 @@
 import hashlib
 import inspect
 import pickle
+import platform
+import subprocess
 import tempfile
 from html import escape
 from pathlib import Path
@@ -14,6 +16,7 @@ from thalab.model_weights import EXPECTED_SHA256, resolve_checkpoint
 from thalab.rbc_segmentation import (
     CLASS_COLORS, CLASS_NAMES, MODEL_PATH, PIPELINE_VERSION, UnsupportedPixelFormat, load_model, open_image, segment_image,
 )
+from thalab.rbc_worker import IsolatedModel
 from thalab.styles import hero, production_footer, top_navigation
 
 
@@ -28,7 +31,16 @@ hero("RBC Analysis", "แยกขอบเขตวัตถุและนั�
 @st.cache_resource(max_entries=1, show_spinner=False)
 def get_model(revision: tuple[int | None, str, int]):
     path = resolve_checkpoint(MODEL_PATH, Path(tempfile.gettempdir()) / "thallink-models")
-    return load_model(path)
+    try:
+        return load_model(path)
+    except ModuleNotFoundError as exc:
+        if (platform.system(), platform.machine()) != ("Linux", "x86_64") or exc.name not in {
+            "torch", "torchvision", "cv2", "ultralytics",
+        }:
+            raise
+        from thalab.cpu_environment import cpu_python
+
+        return IsolatedModel(cpu_python(), path)
 
 
 def preview_picture(picture, caption: str, alt: str) -> None:
@@ -135,8 +147,13 @@ with st.container(key="rbc_actions", horizontal_alignment="center"):
                 }
                 if use_example:
                     source["source_url"] = sample_url
-                st.session_state["rbc_segmentation"] = segment_image(model, image, confidence, source)
-            except (ImportError, OSError, RuntimeError, KeyError, AttributeError, TypeError, ValueError, pickle.UnpicklingError) as exc:
+                if isinstance(model, IsolatedModel):
+                    result = model.analyze(raw_image, confidence, source)
+                else:
+                    result = segment_image(model, image, confidence, source)
+                st.session_state["rbc_segmentation"] = result
+            except (ImportError, OSError, RuntimeError, KeyError, AttributeError, TypeError, ValueError,
+                    pickle.UnpicklingError, subprocess.SubprocessError) as exc:
                 st.error(f"วิเคราะห์ภาพไม่สำเร็จ กรุณาตรวจสอบ best.pt และไลบรารีของโปรเจกต์ ({exc})")
 
 result = st.session_state.get("rbc_segmentation")

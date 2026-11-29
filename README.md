@@ -6,7 +6,7 @@ ThalLink is a Streamlit research prototype for thalassemia screening, PCR allele
 
 Use Python 3.12 and Git LFS for the bundled image segmentation checkpoint.
 
-If a deployment omits the Git LFS object, the first RBC analysis fetches the same checkpoint from this repository. The app verifies its SHA-256 and reuses the verified file on that worker. Image analysis runs on the app server.
+If a deployment omits the Git LFS object, the first RBC analysis fetches the same checkpoint from this repository. The app verifies its SHA-256 and reuses the verified file on that worker. Linux x86_64 workers use the CPU dependencies declared in `requirements-rbc-cpu.txt`. If the serving environment is missing the inference libraries, the first analysis prepares a private Python environment on that worker. Images and results stay in memory during analysis.
 
 ```powershell
 git lfs install

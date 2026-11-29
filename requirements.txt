@@ -5,10 +5,6 @@ plotly>=5.22,<7
 openpyxl>=3.1
 pillow>=9.5
 reportlab==4.5.1
---find-links https://download.pytorch.org/whl/cpu/torch/
---find-links https://download.pytorch.org/whl/cpu/torchvision/
-torch==2.15.0+cpu ; sys_platform == "linux" and platform_machine == "x86_64"
-torchvision==0.29.2+cpu ; sys_platform == "linux" and platform_machine == "x86_64"
-ultralytics-opencv-headless==8.4.214 ; sys_platform == "linux"
+-r requirements-rbc-cpu.txt
 ultralytics==8.4.214 ; sys_platform != "linux"
 torch>=2.6 ; sys_platform != "linux" or platform_machine != "x86_64"
