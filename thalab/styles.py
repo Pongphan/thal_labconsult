@@ -72,11 +72,9 @@ def top_navigation(active: str) -> None:
     st.session_state["_thal_active_nav"] = active_key
     inject_css()
     st.html(
-        f'<div class="tl-masthead"><div class="tl-brand" lang="en">'
+        '<div class="tl-masthead"><div class="tl-brand" lang="en">'
         f'<span class="tl-mark">{symbol("genetics")}</span>'
-        '<strong>ThalLink</strong><span class="tl-brand-line"></span>Laboratory</div>'
-        f'<div class="tl-privacy">{symbol("verified_user")}'
-        '<span lang="en">Data Protected</span></div></div>'
+        '<strong>ThalLink</strong><span class="tl-brand-line"></span>Laboratory</div></div>'
     )
     with st.sidebar:
         # Streamlit page links and the root document have no public language/current-page options.

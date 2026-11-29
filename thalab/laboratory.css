@@ -33,12 +33,12 @@
 }
 .tl-masthead {
   position: fixed; inset: 0 0 auto; height: var(--tl-header);
-  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  display: flex; align-items: center;
   padding: 0 2rem;
   color: #fff; background: linear-gradient(100deg, #810923, #a60c32 70%, #850628);
   box-shadow: 0 2px 7px #4f001525; font-family: var(--tl-font);
 }
-.tl-brand, .tl-privacy, .tl-session, .tl-guide h2 {display: flex; align-items: center;}
+.tl-brand, .tl-session, .tl-guide h2 {display: flex; align-items: center;}
 .tl-brand {gap: .65rem; font-size: 1.22rem; letter-spacing: -.025em; font-weight: 500;}
 .tl-brand strong {font-size: 1.7rem; font-weight: 750;}
 .tl-brand-line {width: 1px; height: 1.35rem; background: #ffffff68;}
@@ -51,11 +51,6 @@
   background: white; border-radius: 2px 62% 60% 62%; transform: translateY(.1rem) rotate(45deg);
 }
 .tl-mark .tl-symbol {font-size: 1.4rem; transform: translateY(.13rem);}
-.tl-privacy {
-  gap: .42rem; font-size: .83rem; font-weight: 650; line-height: 1.45; color: #690b25;
-  background: #fff4f6; padding: .4rem .85rem; border-radius: 2rem;
-}
-.tl-privacy .tl-symbol {font-size: 1.1rem;}
 [data-testid="stToolbar"] {background: transparent; pointer-events: none;}
 [data-testid="stToolbar"] button {pointer-events: auto;}
 [data-testid="stSidebarNav"] {display: none;}
@@ -238,14 +233,11 @@ body:has([data-testid="stSidebar"]:is([aria-expanded="false"], [data-collapsed="
   .tl-mark {width: 1.7rem; margin: 0;}
   .tl-mark::before {width: 1.4rem; height: 1.4rem;}
   .tl-mark .tl-symbol {font-size: 1.15rem;}
-  .tl-privacy {font-size: .72rem; padding: .35rem .55rem;}
   [data-testid="stSidebarCollapsedControl"] {top: .65rem;}
 }
 @media (max-width: 640px) {
   [data-testid="stMainBlockContainer"] {padding-inline: 1rem;}
   [data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] {gap: 1rem;}
-  .tl-privacy span:not(.tl-symbol) {position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);}
-  .tl-privacy {width: 1.85rem; height: 1.85rem; justify-content: center; padding: 0;}
   .tl-welcome {padding: 0;}
   .tl-welcome h1 {font-size: 1.83rem;}
   .tl-hero p, .tl-welcome p {font-size: .95rem;}
@@ -283,8 +275,6 @@ body:has(.pcr-shell) .tl-masthead {height:64px;background:#900b20;box-shadow:non
 body:has(.pcr-shell) .tl-brand {gap:10px;white-space:nowrap;font-size:16px;}
 body:has(.pcr-shell) .tl-brand strong {font-size:22px;}
 body:has(.pcr-shell) .tl-brand-module {margin-left:12px;padding-left:14px;border-left:1px solid #ffffff66;font-size:14px;font-weight:600;}
-body:has(.pcr-shell) .tl-privacy {background:transparent;color:#fff;border:1px solid #ffffff55;border-radius:8px;padding:7px 10px;font-size:13px;white-space:nowrap;}
-body:has(.pcr-shell) .tl-privacy .tl-symbol {color:#fff;}
 body:has(.pcr-shell) [data-testid="stSidebar"] {top:64px;max-height:calc(100dvh - 64px);background:#740b20;border-right-color:#650817;}
 body:has(.pcr-shell) [data-testid="stSidebar"]:is([aria-expanded="true"],[data-collapsed="false"]) {min-width:248px;max-width:248px;}
 body:has(.pcr-shell) [data-testid="stSidebar"] [data-testid="stPageLink"] a p {white-space:nowrap;font-size:15px;}
@@ -294,7 +284,6 @@ body:has(.pcr-shell) .st-key-pcr_page > [data-testid="stVerticalBlock"] {min-hei
   body:has(.pcr-shell) [data-testid="stMainBlockContainer"] {padding:82px 18px 16px;}
   body:has(.pcr-shell) .tl-masthead {padding-inline:12px;}
   body:has(.pcr-shell) .tl-brand-module {display:none;}
-  body:has(.pcr-shell) .tl-privacy {font-size:11px;padding:5px 7px;}
 }
 
 /* Couple inheritance result components, scoped to Module 2. */

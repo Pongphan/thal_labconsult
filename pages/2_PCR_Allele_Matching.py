@@ -70,7 +70,6 @@ st.markdown("""
 .st-key-pcr_bottom_action button:disabled {opacity:.45}
 .pcr-grow {height:1px}
 .st-key-pcr_page [data-testid="stVerticalBlock"] > div:has(.pcr-grow) {flex:1 1 auto;min-height:16px}
-body:has(.pcr-shell) .tl-privacy {display:none!important}
 .tl-footer {margin-top:0;border-color:#e2e8f0}
 [data-testid="stDataFrame"] {max-width:100%;overflow:hidden;border-radius:8px}
 @media(max-width:1100px){.pcr-progress{grid-template-columns:repeat(4,minmax(0,1fr));row-gap:18px}.pcr-progress li:nth-child(4)::after{display:none}}
