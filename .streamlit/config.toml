@@ -1,0 +1,26 @@
+[server]
+enableStaticServing = true
+
+[client]
+showSidebarNavigation = false
+toolbarMode = "minimal"
+
+[theme]
+base = "light"
+primaryColor = "#A20D31"
+backgroundColor = "#FFFCFC"
+secondaryBackgroundColor = "#FCF0F2"
+textColor = "#2C2025"
+linkColor = "#97102F"
+borderColor = "#D6BFC5"
+showWidgetBorder = true
+baseRadius = "0.65rem"
+buttonRadius = "0.6rem"
+headingFontWeights = [700, 650, 650, 600, 600, 600]
+
+[theme.sidebar]
+backgroundColor = "#770B27"
+secondaryBackgroundColor = "#8B1836"
+textColor = "#FFFFFF"
+primaryColor = "#FFFFFF"
+borderColor = "#AB5369"

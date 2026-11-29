@@ -3,7 +3,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from .core import derived_indices, is_missing, safe_num
+from .core import FRACTION_REVIEW, analyze_dataframe, safe_num
 
 ML_FEATURE_COLUMNS = [
     "hb_g_dl",
@@ -98,36 +98,9 @@ _FEATURE_SCALE = {
 }
 
 
-def _first_num(row: pd.Series, names: list[str]) -> float:
-    for name in names:
-        if name in row.index:
-            value = safe_num(row.get(name))
-            if not np.isnan(value):
-                return value
-    return np.nan
-
-
 def ml_feature_matrix(df: pd.DataFrame) -> pd.DataFrame:
-    """Return a clean, explicit feature table for downstream ML deployment."""
-    rows: list[dict[str, float | str]] = []
-    for _, row in df.iterrows():
-        sample_id = row.get("sample_id", "")
-        record: dict[str, float | str] = {
-            "sample_id": str(sample_id) if not is_missing(sample_id) else f"CASE-{len(rows)+1:03d}"
-        }
-        record["hb_g_dl"] = _first_num(row, ["hb_g_dl", "Hb", "hb"])
-        record["rbc_10e12_l"] = _first_num(row, ["rbc_10e12_l", "RBC", "rbc"])
-        record["mcv_fl"] = _first_num(row, ["mcv_fl", "MCV", "mcv"])
-        record["mch_pg"] = _first_num(row, ["mch_pg", "MCH", "mch"])
-        record["rdw_percent"] = _first_num(row, ["rdw_percent", "RDW", "rdw"])
-        record["ferritin_ng_ml"] = _first_num(row, ["ferritin_ng_ml", "Ferritin", "ferritin"])
-        record["hba2_percent"] = _first_num(row, ["hba2_percent", "hba2e_percent", "HbA2", "HbA2/E", "hba2"])
-        record["hbf_percent"] = _first_num(row, ["hbf_percent", "HbF", "hbf"])
-        record["hbe_percent"] = _first_num(row, ["hbe_percent", "HbE", "hbe"])
-        derived = derived_indices(record)
-        record["mentzer_index"] = derived.get("mentzer_index", np.nan)
-        rows.append(record)
-    return pd.DataFrame(rows, columns=["sample_id", *ML_FEATURE_COLUMNS])
+    """Features for callers supplying raw laboratory records."""
+    return analyze_dataframe(df).reindex(columns=["sample_id", *ML_FEATURE_COLUMNS])
 
 
 def phenotype_similarity(df: pd.DataFrame) -> pd.DataFrame:
@@ -137,9 +110,21 @@ def phenotype_similarity(df: pd.DataFrame) -> pd.DataFrame:
     probability. Replace this function with a locally trained and validated model
     when molecular-confirmed labels are available.
     """
-    features = ml_feature_matrix(df)
+    return similarity_from_features(analyze_dataframe(df))
+
+
+def similarity_from_features(features: pd.DataFrame) -> pd.DataFrame:
+    """Compare measurements already normalized by the screening engine."""
     out_rows: list[dict[str, float | str]] = []
     for _, row in features.iterrows():
+        if not row["ranking_available"]:
+            status = "Age-specific review" if row["age_specific_review"] else "Insufficient data"
+            if row.get("typing_fraction_conflict", False):
+                status = FRACTION_REVIEW
+            out_rows.append({"sample_id": row["sample_id"], "ml_prototype_pattern": status,
+                             "ml_runner_up": status, "ml_similarity_score": np.nan, "ml_runner_up_score": np.nan,
+                             "ml_note": "Prototype comparison withheld."})
+            continue
         distances: dict[str, float] = {}
         for label, proto in PHENOTYPE_PROTOTYPES.items():
             parts = []

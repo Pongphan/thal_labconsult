@@ -1,89 +1,68 @@
-# ThalLink — Real‑World Thalassemia Laboratory Intelligence
+# ThalLink Laboratory
 
-A production-oriented Streamlit web application for thalassemia screening interpretation, ML-ready feature export, PCR allele matching, virtual gel review, and couple reproductive-risk visualization.
+ThalLink is a Streamlit research prototype for thalassemia screening, PCR allele review, illustrative inheritance calculations, and blood-smear image segmentation.
 
-## What was upgraded
+## Run locally
 
-### 1. No-sidebar application shell
-- The native Streamlit sidebar and auto page navigation are disabled/hidden.
-- Every workspace uses clickable card navigation directly under the page hero.
-- The UI is suitable for clinical workstations, tablets, and teaching demonstrations where sidebar navigation is distracting.
+Use Python 3.12 and Git LFS for the bundled image segmentation checkpoint.
 
-### 2. Card-based real-world UX
-- Command-center landing page with full-card module launcher links.
-- Page-level navigation cards for Command Center, Laboratory Screening, and PCR Allele Matching are rendered immediately below each page hero.
-- Navigation uses `st.page_link`, so clicking a card opens the selected workspace in the same browser tab rather than a new tab.
-- In-page threshold control cards replaced the previous sidebar sliders.
-- Production-readiness cards highlight governance, ML deployment, and LIS/LIMS integration.
-
-### 3. Laboratory Screening Test workspace
-- Single-patient consult form.
-- Batch CSV dashboard.
-- CBC, iron profile, OF/DCIP, HbH inclusion, HbA/HbA2/HbA2E/HbF/HbE interpretation.
-- Explainable scores for β-thalassemia trait, α-thalassemia/HbH pattern, HbE/β-globin structural variants, and iron deficiency or mixed microcytosis.
-- Plotly analytics: radar, HPLC-like chromatogram, Hb fraction donut, CBC reference bars, reflex Sankey, batch heatmap, and phenotype scatter.
-- Downloadable Markdown, JSON, interpreted batch CSV, and ML feature matrix CSV.
-
-### 4. ML-ready layer
-- `thalab/ml.py` provides a clean feature matrix for downstream model training/deployment.
-- A transparent prototype-similarity layer is included for UI validation and model-replacement planning.
-- This layer is **not a calibrated diagnostic ML model**. Replace it with a locally trained and externally validated classifier/regressor when molecular-confirmed labels are available.
-
-### 5. PCR Allele Matching workspace
-- α/β-globin allele knowledge base.
-- PCR / gap-PCR / ARMS-PCR call-sheet upload and direct editing.
-- Band-size tolerance control, allele-call confidence scoring, QC flags, and virtual gel visualization.
-- Couple genotype-risk board for α- and β-globin reproductive-risk consultation.
-
-## Installation
-
-```bash
+```powershell
+git lfs install
+git clone https://github.com/Pongphan/thal_labconsult.git
 cd thal_labconsult
+git lfs pull
 python -m venv .venv
-
-# Windows
-.venv\Scripts\activate
-
-# macOS/Linux
-source .venv/bin/activate
-
+.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 streamlit run app.py
 ```
 
-From the repository root you can also run:
+To verify the installation, run `python -m unittest discover -s tests` from the project directory. This exercises the screening and PCR workflows and runs the bundled checkpoint on a sample smear.
 
-```bash
-pip install -r thal_labconsult/requirements.txt
-streamlit run thal_labconsult/app.py
-```
+## Modules
 
-## Streamlit Community Cloud deployment
+- **Home** — module navigation, intended scope, and privacy information.
+- **Laboratory Screening** — start with a blank case or load a labeled example. Review the CBC, iron, screening-test, and Hb fraction results, then download a PDF, Markdown, or JSON report. The batch dashboard accepts CSV files.
+- **PCR Allele Matching** — individual or couple assessment with manual or CSV input, allele review, virtual gel, and genotype confirmation. Couple assessments include a Punnett square and inheritance probabilities. Export the summary as PDF or JSON.
+- **RBC Analysis** — upload a JPG, PNG, TIFF, or BMP smear image up to 10 MB. Choose the minimum confidence and run the bundled YOLO26x segmentation model locally. Review the mask overlay and counts for `class_0` and `class_1`. Download the annotated PNG or a ZIP with individual masks, pixel coordinates, confidence scores, and counts. For multi-frame TIFF files, the app analyzes the first frame.
+- **RBC Morphology Atlas** — browse illustrated entries by category or search by Thai and English terms. The Educational Atlas describes identifying features, associated conditions, and look-alikes. The AI Reference Atlas pairs each original GPT illustration with its descriptive metadata. The captions link to [HematologyOutlines](https://hematologyoutlines.com/atlas) and the [ASH Image Bank](https://imagebank.hematology.org/atlas-images).
+- **About ThalLink** — project overview, changelog, and configurable team, advisor, and funding details.
 
-- Repository: select this repository.
-- Main file path: `thal_labconsult/app.py`
-- Dependency file: Streamlit will install `thal_labconsult/requirements.txt`.
-- Config file: `.streamlit/config.toml` is kept at the repository root, which is where Streamlit Community Cloud reads app configuration for subdirectory apps.
+Screening reports are tied to the analyzed inputs and thresholds. Changing a sample ID clears its partner details. If the Hb fractions add up to more than the quality limit, the report retains the entered measurements and withholds automated phenotype ranking. Critical Hb findings appear even if demographic data are incomplete. Screening CSV exports include the source line and whether the sample ID was supplied or generated.
 
-## Data examples
+PCR controls are recorded for the current evidence and run. An optional `run_id` column identifies the laboratory run. To compare a measured band size, enter the assay method, the laboratory's SOP revision and its accepted range. The report preserves the measurement and the reason for resolving a discrepancy. The panel and reports show the local panel revision and the scope of its most recent review. CAP40_43 requires a documented laboratory interpretation before the inheritance calculation can use it.
 
-- `data/example_screening.csv`
-- `data/example_pcr_panel.csv`
+RBC Analysis accepts unsigned 16-bit grayscale PNG and TIFF. The result ZIP records intensity conversion, source orientation, analysis dimensions and the detection limit. A warning appears if the model reaches that limit. In the Atlas JSON, `visible_features` describes the selected drawing and `educational_guidance` contains general microscopy tips.
 
-## Main files
+The optional RBC practice image is *Human Blood Smear* by DocImages, released under CC0. The app runs the same local weights on this image and on uploads. [Image source and license](https://commons.wikimedia.org/wiki/File:Human_Blood_Smear.png)
+
+## Architecture
 
 ```text
-app.py                                  # Card-based command center
-pages/1_Laboratory_Screening_Test.py    # Screening + ML-ready feature export
-pages/2_PCR_Allele_Matching.py          # PCR allele matching + couple risk
-thalab/core.py                          # Screening logic and robust import aliases
-thalab/ml.py                            # ML-ready feature matrix + prototype similarity
-thalab/genetics.py                      # Allele database, PCR matching, Punnett models
-thalab/styles.py                        # No-sidebar design system + same-tab card navigation
-thalab/viz.py                           # Plotly visual analytics
-.streamlit/config.toml                  # Repository-root theme configuration for Streamlit Cloud
+app.py
+pages/1_Laboratory_Screening_Test.py
+pages/2_PCR_Allele_Matching.py
+pages/3_RBC_Analysis.py
+pages/4_RBC_Atlas.py
+pages/5_About_ThalLink.py
+thalab/core.py          Screening calculations and interpretation
+thalab/genetics.py      Demonstration allele and inheritance calculations
+thalab/rbc_segmentation.py  Local YOLO inference and mask export
+model_weight/best.pt   YOLO26x segmentation checkpoint (Ultralytics 8.4.214)
+thalab/ml.py            Prototype similarity and ML feature exports
+thalab/reporting.py     Direct-download screening reports
+thalab/styles.py        Shared ThalLink visual system and navigation
+thalab/viz.py           Plotly charts
+thalab/project_config.py Editable project details (no patient data)
+data/                   Synthetic example CSVs
 ```
 
-## Production validation notes
+## Privacy and limitations
 
-Before clinical deployment, replace demo thresholds and interpretation text with local SOP-approved values, validate against the local analyzer/HPLC/capillary electrophoresis platform, replace the demo molecular panel with a validated laboratory panel, verify PCR band-size tolerance windows, add authentication/audit trail/LIS integration/report sign-off, and have all report language reviewed by qualified hematology laboratory professionals.
+Streamlit holds case data and uploaded files in session memory. Use **ล้างข้อมูลเซสชัน** in the sidebar to reset the session. Reports download directly to the user's browser.
+
+Thresholds and interpretation text in `thalab/core.py` require review against local SOPs and reference intervals. PCR percentages describe inheritance of the selected genotypes per pregnancy. The RBC counts refer to segmented objects in the submitted image. Clinical interpretation of these outputs requires independent validation.
+
+## Intended use and validation status
+
+ThalLink is a supervised research and demonstration prototype for organizing laboratory findings and supporting review. Its screening scores and interpretations have not been independently validated for standalone clinical use and must not replace laboratory review, local SOPs, reference intervals, or confirmatory testing. See [`docs/clinical_validation_plan.md`](docs/clinical_validation_plan.md) for a proposed expert-led validation process. Validation data must be handled in an institutionally approved environment and should not be committed to this repository.

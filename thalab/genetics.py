@@ -5,6 +5,37 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+
+class UnsupportedAlleleError(ValueError):
+    """Raised when a deterministic rule has no approved allele definition."""
+
+
+DEMO_BAND_TOLERANCE_BP = 25
+
+CAP40_REVIEW = {
+    "hgvs": "NM_000518.5(HBB):c.-10_-7del",
+    "legacy_name": "CAP +40 to +43 (-AAAC), HBB:c.-11_-8delAAAC",
+    "review_date": "2026-11-24",
+    "clinvar_record": "VCV000495971.8",
+    "clinvar_url": "https://www.ncbi.nlm.nih.gov/clinvar/variation/495971/",
+    "clinvar_classification": "Conflicting classifications: uncertain significance / likely benign",
+    "ithagenes_record": "IthaID 40",
+    "ithagenes_url": "https://www.ithanet.eu/db/ithagenes?ithaID=40",
+    "ithagenes_allele_phenotype": "β+",
+}
+
+PANEL_PROVENANCE = {
+    "name": "ThalLink demonstration allele panel",
+    "revision": "2026-11-24.1",
+    "source": "thalab/genetics.py · ALLELES",
+    "last_changed": "2026-11-24",
+    "review_date": CAP40_REVIEW["review_date"],
+    "reviewed_targets": ["CAP40_43"],
+    "review_scope": "CAP40_43 nomenclature, allele phenotype and clinical classification; other targets have no documented curation date.",
+    "band_reference_scope": "Bundled sizes are illustrative. Laboratory band comparisons use only the method and SOP range documented for the case.",
+    "review_sources": [CAP40_REVIEW["clinvar_url"], CAP40_REVIEW["ithagenes_url"]],
+}
+
 ALLELES = [
     {"system":"alpha","target_code":"HBA_WT","common_name":"Normal αα haplotype","gene":"HBA1/HBA2","variant_class":"normal","hgvs":"reference","method":"control PCR","expected_bp":520,"clinical_weight":1,"interpretation":"Normal two-gene α-globin haplotype control."},
     {"system":"alpha","target_code":"SEA_DEL","common_name":"--SEA deletion","gene":"HBA1/HBA2","variant_class":"α0 deletion","hgvs":"chr16p13.3 α-globin cluster deletion","method":"gap-PCR","expected_bp":730,"clinical_weight":4,"interpretation":"Common Southeast Asian α0 deletion; reproductive risk for Hb Bart hydrops when paired with α0 deletion."},
@@ -23,11 +54,20 @@ ALLELES = [
     {"system":"beta","target_code":"CD17","common_name":"CD17 A>T","gene":"HBB","variant_class":"β0","hgvs":"HBB:c.52A>T p.Lys18Ter","method":"ARMS-PCR / sequencing","expected_bp":238,"clinical_weight":4,"interpretation":"Nonsense β0 allele included in many SEA targeted panels."},
     {"system":"beta","target_code":"CD71_72","common_name":"CD71/72 +A","gene":"HBB","variant_class":"β0","hgvs":"HBB:c.216_217insA","method":"ARMS-PCR / sequencing","expected_bp":356,"clinical_weight":4,"interpretation":"Frameshift β0 allele."},
     {"system":"beta","target_code":"PROM28","common_name":"-28 A>G promoter","gene":"HBB","variant_class":"β+","hgvs":"HBB:c.-78A>G","method":"ARMS-PCR / sequencing","expected_bp":326,"clinical_weight":2,"interpretation":"Promoter β+ allele; typically milder but relevant for compound heterozygosity."},
-    {"system":"beta","target_code":"CAP40_43","common_name":"CAP +40 to +43 -AAAC","gene":"HBB","variant_class":"β+","hgvs":"HBB:c.-11_-8delAAAC","method":"ARMS-PCR / sequencing","expected_bp":375,"clinical_weight":2,"interpretation":"β+ allele described in Southeast Asian populations."},
+    {"system":"beta","target_code":"CAP40_43","common_name":"CAP +40 to +43 -AAAC","gene":"HBB","variant_class":"requires interpretation","hgvs":CAP40_REVIEW["hgvs"],"method":"ARMS-PCR / sequencing","expected_bp":375,"clinical_weight":None,"interpretation":"IthaGenes reports a β+ allele phenotype. ClinVar classifications conflict. Use the laboratory's documented interpretation for inheritance."},
 ]
 
 def allele_dataframe() -> pd.DataFrame:
-    return pd.DataFrame(ALLELES)
+    frame = pd.DataFrame(ALLELES)
+    frame["panel_source"] = PANEL_PROVENANCE["source"]
+    frame["panel_revision"] = PANEL_PROVENANCE["revision"]
+    frame["curation_date"] = ""
+    frame["curation_sources"] = ""
+    cap = frame["target_code"] == "CAP40_43"
+    frame.loc[cap, "curation_date"] = CAP40_REVIEW["review_date"]
+    frame.loc[cap, "curation_sources"] = f"{CAP40_REVIEW['clinvar_url']} | {CAP40_REVIEW['ithagenes_url']}"
+    frame["sop_validation_required"] = True
+    return frame
 
 def pcr_template() -> pd.DataFrame:
     return pd.DataFrame([
@@ -52,7 +92,8 @@ def _is_positive(value: Any) -> bool:
     if value is None or (isinstance(value, float) and np.isnan(value)): return False
     return str(value).strip().lower() in {"positive","pos","+","detected","present","yes","y","true","1"}
 
-def match_pcr_bands(pcr_df: pd.DataFrame, tolerance_bp: int = 25) -> pd.DataFrame:
+def match_pcr_bands(pcr_df: pd.DataFrame, tolerance_bp: int = DEMO_BAND_TOLERANCE_BP) -> pd.DataFrame:
+    """Illustrative band matching for the example panel. Laboratory adjudication uses review_rows."""
     missing = {"sample_id","target_code"} - set(pcr_df.columns)
     if missing: raise ValueError(f"PCR table is missing required columns: {sorted(missing)}")
     work = pcr_df.copy()
@@ -70,17 +111,42 @@ def match_pcr_bands(pcr_df: pd.DataFrame, tolerance_bp: int = 25) -> pd.DataFram
         if detected and band_match: confidence, status = max(0.55, 1 - (delta / max(tolerance_bp, 1))), "Detected: band-size matched"
         elif detected and operator_pos: confidence, status = 0.72, "Detected: operator-positive"
         else: confidence, status = 0.05, "Not detected"
-        row = r.to_dict(); row.update(c); row.update({"match_status":status,"confidence":round(float(confidence),3),"delta_bp":round(float(delta),1) if not np.isnan(delta) else np.nan,"detected":bool(detected)}); out.append(row)
+        row = r.to_dict(); row.update(c); row.update({"match_status":status,"confidence":round(float(confidence),3),"delta_bp":delta,"detected":bool(detected)}); out.append(row)
     return pd.DataFrame(out)
 
-ALPHA_GENOTYPES = {"αα/αα normal":["αα","αα"],"-α/αα silent carrier":["-α","αα"],"-α/-α α+ trait":["-α","-α"],"--SEA/αα α0 trait":["--SEA","αα"],"--THAI/αα α0 trait":["--THAI","αα"],"--SEA/-α HbH risk genotype":["--SEA","-α"],"αCSα/αα Constant Spring carrier":["αCSα","αα"],"--SEA/αCSα HbH-CS genotype":["--SEA","αCSα"]}
-BETA_GENOTYPES = {"βA/βA normal":["βA","βA"],"βA/βE HbE trait":["βA","βE"],"βA/β0 β-thal trait":["βA","β0"],"βA/β+ β-thal trait":["βA","β+"],"βE/βE homozygous HbE":["βE","βE"],"β0/βE HbE/β0-thalassemia":["β0","βE"],"β+/βE HbE/β+-thalassemia":["β+","βE"],"β0/β0 β-thalassemia major genotype":["β0","β0"],"β+/β+ β-thalassemia intermedia-like genotype":["β+","β+"]}
+ALPHA_GENOTYPES = {
+    'αα/αα normal': ['αα', 'αα'],
+    '-α/αα silent carrier': ['-α', 'αα'],
+    '-α/-α α+ trait': ['-α', '-α'],
+    '--SEA/αα α0 trait': ['--SEA', 'αα'],
+    '--THAI/αα α0 trait': ['--THAI', 'αα'],
+    '--SEA/-α HbH risk genotype': ['--SEA', '-α'],
+    'αCSα/αα Constant Spring carrier': ['αCSα', 'αα'],
+    '--SEA/αCSα HbH-CS genotype': ['--SEA', 'αCSα'],
+}
+BETA_GENOTYPES = {
+    "βA/βA normal": ["βA", "βA"],
+    "βA/βE HbE trait": ["βA", "βE"],
+    "βA/β0 β-thal trait": ["βA", "β0"],
+    "βA/β+ β-thal trait": ["βA", "β+"],
+    "βE/βE homozygous HbE": ["βE", "βE"],
+    "β0/βE HbE/β0-thalassemia": ["β0", "βE"],
+    "β+/βE HbE/β+-thalassemia": ["β+", "βE"],
+    "β0/β+ compound heterozygous": ["β0", "β+"],
+    "β0/β0 β-thalassemia major genotype": ["β0", "β0"],
+    "β+/β+ β-thalassemia intermedia-like genotype": ["β+", "β+"],
+}
+
+SUPPORTED_ALPHA_HAPLOTYPES = frozenset({"αα", "-α", "--SEA", "--THAI", "αCSα"})
+SUPPORTED_BETA_ALLELES = frozenset({"βA", "βE", "β0", "β+"})
+
 
 def _alpha_loss(hap: str) -> int:
+    if hap not in SUPPORTED_ALPHA_HAPLOTYPES:
+        raise UnsupportedAlleleError(f"Unsupported alpha haplotype: {hap}")
     if hap == "αα": return 0
-    if hap in {"-α","αCSα"}: return 1
-    if hap.startswith("--"): return 2
-    return 0
+    if hap in {"-α", "αCSα"}: return 1
+    return 2
 
 def classify_alpha(h1: str, h2: str) -> tuple[str, str, int]:
     loss = _alpha_loss(h1) + _alpha_loss(h2); nondeletional = "CS" in h1 or "CS" in h2
@@ -92,22 +158,72 @@ def classify_alpha(h1: str, h2: str) -> tuple[str, str, int]:
     return "Unaffected α genotype", "minimal", loss
 
 def classify_beta(a1: str, a2: str) -> tuple[str, str]:
+    unsupported = set((a1, a2)) - SUPPORTED_BETA_ALLELES
+    if unsupported:
+        raise UnsupportedAlleleError(f"Unsupported beta allele(s): {', '.join(sorted(unsupported))}")
     alleles = sorted([a1, a2]); s = set(alleles)
-    if s in [{"β0","β0"},{"β0","βE"}]: return "Transfusion-dependent / severe β-globin disease risk", "critical"
-    if s in [{"β+","βE"},{"β+","β0"},{"β+","β+"}]: return "β-thalassemia intermedia or HbE/β+-thalassemia risk", "high"
-    if alleles == ["βE","βE"]: return "Homozygous HbE genotype", "moderate"
-    if "β0" in alleles or "β+" in alleles or "βE" in alleles: return "Carrier / mild β-globin variant genotype", "low"
+    if s == {"β0", "βE"}: return "HbE/β0-thalassemia", "critical"
+    if s == {"β0"}: return "Homozygous β0-thalassemia genotype", "critical"
+    if s == {"β+", "β0"}: return "Compound heterozygous β0/β+ genotype", "high"
+    if s == {"β+", "βE"}: return "HbE/β+-thalassemia", "high"
+    if s == {"β+"}: return "β-thalassemia intermedia-like genotype", "high"
+    if alleles == ["βE","βE"]: return "Homozygous HbE", "moderate"
+    if "β0" in alleles: return "β-thalassemia trait", "low"
+    if "β+" in alleles: return "β-thalassemia trait", "low"
+    if "βE" in alleles: return "HbE trait", "low"
     return "Unaffected β genotype", "minimal"
 
+
+def classify_genotype(system: str, allele1: str, allele2: str) -> dict[str, Any]:
+    """Return a deterministic interpretation and traceable rule identifier."""
+    if system == "alpha":
+        phenotype, severity, burden = classify_alpha(allele1, allele2)
+        if burden >= 4:
+            rule_id = "alpha-hb-bart-risk"
+        elif burden == 3 and ("CS" in allele1 or "CS" in allele2):
+            rule_id = "alpha-hbh-constant-spring-risk"
+        elif burden == 3:
+            rule_id = "alpha-hbh-risk"
+        elif burden == 2:
+            rule_id = "alpha-two-gene-loss-trait"
+        elif burden == 1:
+            rule_id = "alpha-single-gene-loss-carrier"
+        else:
+            rule_id = "alpha-no-loss-within-model-scope"
+        return {"status": "interpreted", "phenotype": phenotype, "severity": severity,
+                "rule_id": rule_id, "allele_burden": burden}
+    if system == "beta":
+        phenotype, severity = classify_beta(allele1, allele2)
+        pair = frozenset((allele1, allele2))
+        rules = {
+            frozenset(("βA",)): "beta-normal",
+            frozenset(("βA", "βE")): "beta-hbe-trait",
+            frozenset(("βA", "β0")): "beta-beta0-trait",
+            frozenset(("βA", "β+")): "beta-beta-plus-trait",
+            frozenset(("βE",)): "beta-hbe-homozygous",
+            frozenset(("β0", "βE")): "beta-hbe-beta0",
+            frozenset(("β+", "βE")): "beta-hbe-beta-plus",
+            frozenset(("β0",)): "beta-beta0-homozygous",
+            frozenset(("β+",)): "beta-beta-plus-homozygous",
+            frozenset(("β0", "β+")): "beta-compound-heterozygous-0-plus",
+        }
+        return {"status": "interpreted", "phenotype": phenotype, "severity": severity,
+                "rule_id": rules[pair]}
+    raise UnsupportedAlleleError(f"Unknown gene system: {system}")
+
 def punnett(parent1: list[str], parent2: list[str], system: str) -> pd.DataFrame:
+    """Return the four unaggregated deterministic gamete cells (25% each)."""
     rows = []
     for g1, g2 in product(parent1, parent2):
-        if system == "alpha":
-            phenotype, severity, burden = classify_alpha(g1, g2); rows.append({"parent1_gamete":g1,"parent2_gamete":g2,"offspring_genotype":f"{g1}/{g2}","phenotype":phenotype,"severity":severity,"allele_burden":burden,"probability":25.0})
-        else:
-            phenotype, severity = classify_beta(g1, g2); rows.append({"parent1_gamete":g1,"parent2_gamete":g2,"offspring_genotype":f"{g1}/{g2}","phenotype":phenotype,"severity":severity,"allele_burden":np.nan,"probability":25.0})
-    df = pd.DataFrame(rows)
-    return df.groupby(["offspring_genotype","phenotype","severity","allele_burden"], dropna=False, as_index=False)["probability"].sum()
+        interpretation = classify_genotype(system, g1, g2)
+        rows.append({"parent1_gamete":g1, "parent2_gamete":g2,
+                     "offspring_genotype":f"{g1}/{g2}",
+                     "phenotype":interpretation["phenotype"],
+                     "severity":interpretation["severity"],
+                     "rule_id":interpretation["rule_id"],
+                     "allele_burden":interpretation.get("allele_burden", np.nan),
+                     "probability":25.0})
+    return pd.DataFrame(rows)
 
 def summarize_risk(punnett_df: pd.DataFrame) -> dict[str, float]:
     return {str(r["severity"]): float(r["probability"]) for _, r in punnett_df.groupby("severity", as_index=False)["probability"].sum().iterrows()}

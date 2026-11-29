@@ -5,20 +5,22 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 
-from thalab.styles import current_theme_type
+from thalab.core import REVIEW_ACTIONS
+from thalab.styles import current_theme_type, get_theme_colors
 
 BLOOD="#B11226"; DANGER="#C91832"; GOLD="#F7B801"; TEAL="#0E8F68"; BLUE="#11A8CD"; VIOLET="#6D40D8"; INK="#24131A"
 
 def _layout(fig: go.Figure, title: str | None = None, height: int = 420) -> go.Figure:
     dark = current_theme_type() == "dark"
-    text = "#F5FAFC" if dark else "#17212B"
-    grid = "rgba(255,255,255,.12)" if dark else "rgba(36,48,63,.12)"
-    plot_bg = "rgba(255,255,255,.04)" if dark else "rgba(255,255,255,.22)"
+    colors = get_theme_colors()
+    text = colors["chart_text"]
+    grid = colors["chart_grid"]
+    plot_bg = colors["chart_bg"]
     fig.update_layout(
         template="plotly_dark" if dark else "plotly_white",
         height=height,
         title={"text": title or "", "x":0.02, "xanchor":"left", "font":{"size":20,"color":text}},
-        paper_bgcolor="rgba(0,0,0,0)",
+        paper_bgcolor=colors["background"],
         plot_bgcolor=plot_bg,
         margin=dict(l=42,r=28,t=64 if title else 30,b=42),
         font=dict(family="Inter, Arial", color=text),
@@ -282,33 +284,132 @@ def reflex_sankey(result) -> go.Figure:
     return _layout(fig,"Reflex testing workflow map",430)
 
 def batch_risk_distribution(df: pd.DataFrame) -> go.Figure:
-    order=["Critical review","High","Moderate","Low / inconclusive"]; counts=df["consult_risk"].value_counts().reindex(order).fillna(0).reset_index(); counts.columns=["risk","count"]
+    counts = df["consult_risk"].value_counts().reindex(list(REVIEW_ACTIONS), fill_value=0).reset_index()
+    counts.columns = ["risk", "count"]
     fig=px.bar(counts,x="risk",y="count",text="count",labels={"risk":"Consult risk","count":"Number of samples"}); fig.update_traces(marker_line_color="white",marker_line_width=2,textposition="outside")
     return _layout(fig,"Batch consult risk distribution",420)
 
-def batch_mcv_hba2_scatter(df: pd.DataFrame) -> go.Figure:
-    # ลบ size="consult_score" ออก เพื่อไม่ให้ขนาดจุดแปรผันตามคะแนน
-    fig=px.scatter(df,x="mcv_fl",y="hba2_percent",color="top_pattern",hover_name="sample_id",hover_data=["consult_risk","ferritin_ng_ml","mentzer_index"],labels={"mcv_fl":"MCV (fL)","hba2_percent":"HbA2 (%)"})
-    fig.add_vline(x=80,line_dash="dash",line_color="rgba(36,19,26,.5)"); fig.add_hline(y=3.5,line_dash="dash",line_color="rgba(36,19,26,.5)")
-    return _layout(fig,"Batch MCV–HbA2 phenotype map",500)
+def batch_mcv_hba2_scatter(df: pd.DataFrame, thresholds: dict | None = None) -> go.Figure:
+    display_labels = {
+        "Beta-thal pattern": "#A30D3B",
+        "HbE pattern": "#63A8E8",
+        "Alpha-thal pattern": "#E66A72",
+        "Iron / Mixed pattern": "#E9A2A9",
+        "Other / review": "#8A8186",
+    }
+
+    def display_pattern(value: object) -> str:
+        pattern = str(value).casefold()
+        if "hbe" in pattern or "hb e" in pattern:
+            return "HbE pattern"
+        if "beta" in pattern or "hbb" in pattern or "\u03b2" in pattern or "\u00ce\u00b2" in pattern:
+            return "Beta-thal pattern"
+        if "alpha" in pattern or "hbh" in pattern or "\u03b1" in pattern or "\u00ce\u00b1" in pattern:
+            return "Alpha-thal pattern"
+        if "iron" in pattern:
+            return "Iron / Mixed pattern"
+        return "Other / review"
+
+    # Keep Plotly traces keyed to each original phenotype classification.
+    fig = px.scatter(
+        df,
+        x="mcv_fl",
+        y="hba2_percent",
+        color="top_pattern",
+        hover_name="sample_id",
+        hover_data={
+            "top_pattern": True,
+            "consult_risk": True,
+            "ferritin_ng_ml": ":.1f",
+            "mentzer_index": ":.2f",
+        },
+        labels={
+            "top_pattern": "Original phenotype pattern",
+            "mcv_fl": "MCV (fL)",
+            "hba2_percent": "HbA2 (%)",
+            "consult_risk": "Screening review",
+            "ferritin_ng_ml": "Ferritin (ng/mL)",
+            "mentzer_index": "Mentzer index",
+        },
+    )
+    for trace in fig.data:
+        trace.marker.color = display_labels[display_pattern(trace.name)]
+        trace.marker.size = 9
+        trace.marker.opacity = 0.86
+        trace.marker.line.width = 0
+
+    # Preserve the existing threshold rules and values.
+    cutoffs = df["mcv_cutoff"].dropna().unique() if "mcv_cutoff" in df else []
+    if len(cutoffs) == 1:
+        fig.add_vline(x=cutoffs[0], line_dash="dash", line_color="#A99CA2", line_width=1)
+    if "age_specific_review" not in df or (df["age"].notna().all() and not df["age_specific_review"].any()):
+        fig.add_hline(
+            y=(thresholds or {}).get("hba2_beta_trait", 3.5),
+            line_dash="dash",
+            line_color="#A99CA2",
+            line_width=1,
+        )
+
+    fig = _layout(fig, height=440)
+    fig.update_layout(
+        title=None,
+        showlegend=False,
+        margin=dict(l=65, r=25, t=20, b=55),
+        hovermode="closest",
+        autosize=True,
+        plot_bgcolor="#FFFFFF",
+        paper_bgcolor="#FFFFFF",
+    )
+    fig.update_xaxes(
+        title_text="MCV (fL)", showgrid=False, zeroline=False,
+        showline=True, linecolor="#D8CFD3", linewidth=1,
+    )
+    fig.update_yaxes(
+        title_text="HbA2 (%)", showgrid=True, gridcolor="#EAE4E7", zeroline=False,
+        showline=True, linecolor="#D8CFD3", linewidth=1,
+    )
+    return fig
 
 def score_heatmap(df: pd.DataFrame) -> go.Figure:
-    cols=["beta_trait_score","alpha_trait_score","hbe_score","iron_deficiency_score"]; z=df[cols].fillna(0).to_numpy().T
-    fig=go.Figure(go.Heatmap(z=z,x=df["sample_id"].astype(str),y=["β-thal","α-thal","HbE","Iron"],colorscale="Reds",colorbar=dict(title="score"))); fig.update_xaxes(tickangle=45)
+    cols=["beta_trait_score","alpha_trait_score","hbe_score","iron_deficiency_score"]; z=df[cols].to_numpy().T
+    labels = df["sample_id"].astype(str)
+    if "source_csv_line" in df:
+        duplicates = labels.duplicated(keep=False)
+        labels = labels.where(~duplicates, labels + " · CSV " + df["source_csv_line"].astype(str))
+    fig=go.Figure(go.Heatmap(z=z,x=labels,y=["β-thal","α-thal","HbE","Iron"],colorscale="Reds",colorbar=dict(title="score"))); fig.update_xaxes(tickangle=45)
     return _layout(fig,"Per-sample phenotype score heatmap",470)
 
 def population_sankey(df: pd.DataFrame) -> go.Figure:
-    risk_order=list(df["consult_risk"].dropna().unique()); pattern_order=list(df["top_pattern"].dropna().unique()); labels=["All samples"]+risk_order+pattern_order+["Molecular reflex","Routine review"]; idx={x:i for i,x in enumerate(labels)}; sources=[]; targets=[]; values=[]
-    for risk in risk_order: sources.append(idx["All samples"]); targets.append(idx[risk]); values.append(int((df["consult_risk"]==risk).sum()))
-    for risk in risk_order:
-        sub=df[df["consult_risk"]==risk]
-        for pat,n in sub["top_pattern"].value_counts().items(): sources.append(idx[risk]); targets.append(idx[pat]); values.append(int(n))
-    for pat in pattern_order:
-        sub=df[df["top_pattern"]==pat]; n_reflex=int((sub["consult_score"]>=45).sum()); n_review=max(0,len(sub)-n_reflex)
-        if n_reflex: sources.append(idx[pat]); targets.append(idx["Molecular reflex"]); values.append(n_reflex)
-        if n_review: sources.append(idx[pat]); targets.append(idx["Routine review"]); values.append(n_review)
-    fig=go.Figure(go.Sankey(node=dict(label=labels,pad=18,thickness=17),link=dict(source=sources,target=targets,value=values,color="rgba(177,18,38,.22)")))
-    return _layout(fig,"Population reflex-flow Sankey",480)
+    if "review_action" not in df:  # Previously exported results.
+        df = df.assign(review_action=df["consult_risk"].map(REVIEW_ACTIONS).fillna("Laboratory review"))
+    risks = df["consult_risk"].value_counts(sort=False)
+    patterns = df.groupby(["consult_risk", "top_pattern"], sort=False).size()
+    flows = df.groupby(["consult_risk", "top_pattern", "review_action"], sort=False).size()
+    labels = ["All samples"]
+    links = []
+    risk_ids = {}
+    for risk, count in risks.items():
+        risk_ids[risk] = len(labels)
+        labels.append(risk)
+        links.append((0, risk_ids[risk], count))
+    # Keep each phenotype's incoming risk context, even when identical patterns occur in several risk groups.
+    pattern_ids = {}
+    for (risk, pattern), count in patterns.items():
+        pattern_ids[risk, pattern] = len(labels)
+        labels.append(pattern)
+        links.append((risk_ids[risk], pattern_ids[risk, pattern], count))
+    actions = df["review_action"].unique()
+    action_ids = {action: i for i, action in enumerate(actions, start=len(labels))}
+    labels.extend(actions)
+    links.extend((pattern_ids[risk, pattern], action_ids[action], count)
+                 for (risk, pattern, action), count in flows.items())
+    fig = go.Figure(go.Sankey(
+        node=dict(label=labels, pad=18, thickness=17),
+        link=dict(source=[start for start, _, _ in links],
+                  target=[end for _, end, _ in links],
+                  value=[int(count) for _, _, count in links], color="rgba(177,18,38,.22)"),
+    ))
+    return _layout(fig, "Screening risk and laboratory review", 480)
 
 def allele_sunburst(db: pd.DataFrame) -> go.Figure:
     fig=px.sunburst(db,path=["system","variant_class","common_name"],values="clinical_weight",color="system",hover_data=["gene","method","expected_bp"])
