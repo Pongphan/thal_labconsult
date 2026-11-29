@@ -5,31 +5,28 @@ from functools import lru_cache
 from importlib.util import find_spec
 from io import BytesIO
 from pathlib import Path
+import re
 import sys
 from xml.sax.saxutils import escape
 
 
-_RENDERER_WHEEL = Path(__file__).resolve().parents[1] / "vendor" / "reportlab-4.5.1-py3-none-any.whl"
+_VENDOR = Path(__file__).resolve().parents[1] / "vendor"
+_RENDERER_WHEEL = _VENDOR / "reportlab-4.5.1-py3-none-any.whl"
 
 
 @lru_cache(maxsize=1)
 def _report_fonts() -> tuple[str, str]:
-    import reportlab
     from reportlab.pdfbase import pdfmetrics
     from reportlab.pdfbase.ttfonts import TTFont
 
-    bundled = Path(reportlab.__file__).parent / "fonts"
-    for regular, bold in [
-        (Path("C:/Windows/Fonts/tahoma.ttf"), Path("C:/Windows/Fonts/tahomabd.ttf")),
-        (Path("/usr/share/fonts/truetype/tlwg/Garuda.ttf"), Path("/usr/share/fonts/truetype/tlwg/Garuda-Bold.ttf")),
-        (Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"), Path("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf")),
-        (bundled / "Vera.ttf", bundled / "VeraBd.ttf"),
-    ]:
-        if regular.is_file() and bold.is_file():
-            pdfmetrics.registerFont(TTFont("ThalReport", str(regular)))
-            pdfmetrics.registerFont(TTFont("ThalReportBold", str(bold)))
-            return "ThalReport", "ThalReportBold"
-    return "Helvetica", "Helvetica-Bold"
+    for name, filename in (("ThalReport", "Sarabun-Regular.ttf"), ("ThalReportBold", "Sarabun-Bold.ttf")):
+        pdfmetrics.registerFont(TTFont(name, str(_VENDOR / "sarabun" / filename)))
+    return "ThalReport", "ThalReportBold"
+
+
+def _paragraph_text(text: str) -> str:
+    # The embedded Thai typeface lacks most Greek letters used in globin notation.
+    return re.sub(r"[Α-ΡΣ-Ωα-ω]+", r'<font name="Symbol">\g<0></font>', escape(text)).replace("\n", "<br/>")
 
 
 def build_pdf_report(title: str, subtitle: str, sections: list[tuple[str, list[str]]]) -> bytes:
@@ -55,7 +52,7 @@ def build_pdf_report(title: str, subtitle: str, sections: list[tuple[str, list[s
                              spaceBefore=12, spaceAfter=4, keepWithNext=True)
     body = ParagraphStyle("Body", fontName=regular, fontSize=10, leading=15, textColor=ink, spaceAfter=4)
     title_style = ParagraphStyle("Title", parent=heading, fontSize=22, leading=28, spaceBefore=0)
-    story = [Paragraph(escape(title), title_style), Paragraph(escape(subtitle), body), Spacer(1, 5*mm)]
+    story = [Paragraph(_paragraph_text(title), title_style), Paragraph(_paragraph_text(subtitle), body), Spacer(1, 5*mm)]
 
     def draw_chrome(canvas, doc):
         canvas.saveState()
@@ -71,9 +68,9 @@ def build_pdf_report(title: str, subtitle: str, sections: list[tuple[str, list[s
         canvas.restoreState()
 
     for name, lines in sections:
-        story.append(Paragraph(escape(name), heading))
+        story.append(Paragraph(_paragraph_text(name), heading))
         for line in lines:
-            story.append(Paragraph(escape(str(line)).replace("\n", "<br/>"), body))
+            story.append(Paragraph(_paragraph_text(str(line)), body))
     document.build(story, onFirstPage=draw_chrome, onLaterPages=draw_chrome)
     return output.getvalue()
 

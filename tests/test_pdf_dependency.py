@@ -38,6 +38,9 @@ class ReportDependencyTests(unittest.TestCase):
         self.assertEqual(download["label"], "ดาวน์โหลด PDF")
         self.assertTrue(download["data"].startswith(b"%PDF-"))
         self.assertTrue(download["data"].rstrip().endswith(b"%%EOF"))
+        self.assertIn(b"+Sarabun-Regular", download["data"])
+        self.assertIn(b"+Sarabun-Bold", download["data"])
+        self.assertIn(b"/BaseFont /Symbol", download["data"])
 
     def test_bundled_wheel_supplies_renderer_in_a_fresh_cloud_process(self):
         script = dedent("""

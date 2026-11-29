@@ -21,6 +21,8 @@ To verify the installation, run `python -m unittest discover -s tests` from the 
 
 PDF exports normally use the installed ReportLab package. If a Cloud worker receives new app files before installing the PDF dependency, the app can load the official pure-Python wheel from `vendor/` on demand. Its BSD license is included inside the wheel. The SHA-256 of the bundled wheel is `06fce8cb56c83307cfa4909cdf4e6a2ddbb44e5d6ef4d2edca896d7e9769f091`. [ReportLab 4.5.1 on PyPI](https://pypi.org/project/reportlab/4.5.1/#files)
 
+PDF reports embed Sarabun for Thai and Latin text and use the PDF Symbol font for Greek globin notation. The bundled Sarabun fonts include their SIL Open Font License in `vendor/sarabun/OFL.txt`. [Sarabun font files and license](https://github.com/google/fonts/tree/main/ofl/sarabun)
+
 ## Modules
 
 - **Home** — module navigation, intended scope, and privacy information.
