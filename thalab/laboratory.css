@@ -135,7 +135,7 @@ body:has([data-testid="stSidebar"]:is([aria-expanded="false"], [data-collapsed="
 .st-key-home_modules [data-testid="stPageLink"] a::before {
   content: ""; display: block; align-self: center; width: 7.7rem; height: 7.7rem;
   flex: 0 0 7.7rem; margin: .95rem auto .45rem;
-  background: url("app/static/laboratory-modules.png") var(--motif-x) center / 300% 100% no-repeat;
+  background: var(--module-art) var(--motif-x) center / 300% 100% no-repeat;
 }
 .st-key-home_modules .st-key-module_dna a {--motif-x: 50%;}
 .st-key-home_modules .st-key-module_rbc a {--motif-x: 100%;}

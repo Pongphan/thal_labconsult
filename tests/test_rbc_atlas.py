@@ -1,4 +1,5 @@
 import json
+import re
 from hashlib import sha256
 from pathlib import Path
 import unittest
@@ -16,6 +17,19 @@ ATLAS_PAGE = "pages/4_RBC_Atlas.py"
 
 
 class AtlasTests(unittest.TestCase):
+    def test_home_and_atlas_use_app_relative_streamlit_media(self):
+        app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=20).run()
+        home = "".join(element.proto.body for element in app.get("html"))
+        self.assertRegex(home, r'--module-art: url\("mock/media/[^"]+\.png"\)')
+
+        app.switch_page(ATLAS_PAGE).run()
+        card = app.button(key="atlas_pick_target-cell")
+        thumbnail = re.match(r"!\[\]\((mock/media/[^)]+\.webp)\)", card.label)
+        self.assertIsNotNone(thumbnail)
+        detail = next(element.proto.body for element in app.get("html") if 'class="atlas-enlarge"' in element.proto.body)
+        self.assertIn(f'href="{thumbnail[1]}"', detail)
+        self.assertIn(f'<img src="{thumbnail[1]}"', detail)
+
     def test_microcyte_download_separates_observations_and_educational_tips(self):
         app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=20).run()
         app.switch_page(ATLAS_PAGE).run()

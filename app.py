@@ -2,12 +2,15 @@
 
 import streamlit as st
 
+from thalab.assets import STATIC_DIR, image_url
 from thalab.styles import PAGES, production_footer, symbol, top_navigation
 
 st.set_page_config(page_title="ThalLink Laboratory", page_icon="🩸", layout="wide", initial_sidebar_state="auto")
 top_navigation("Home")
 
+module_art = image_url(STATIC_DIR / "laboratory-modules.png", "image/png")
 st.html(
+    f'<style>.st-key-home_modules {{ --module-art: url("{module_art}"); }}</style>'
     '<div class="tl-welcome">'
     '<h1>ยินดีต้อนรับสู่ <span>ThalLink Laboratory</span></h1>'
     '<p>ระบบสนับสนุนการตรวจวิเคราะห์ด้านโลหิตวิทยาและธาลัสซีเมีย</p></div>'

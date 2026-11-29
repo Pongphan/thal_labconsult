@@ -8,12 +8,13 @@ from pathlib import Path
 import streamlit as st
 from PIL import Image
 
+from thalab.assets import STATIC_DIR, image_url
 from thalab.rbc_atlas import AtlasEntry, CATEGORIES, ENTRIES
 from thalab.styles import hero, production_footer, symbol, top_navigation
 
 
 ROOT = Path(__file__).resolve().parents[1]
-PLATES = ROOT / "static" / "rbc-atlas"
+PLATES = STATIC_DIR / "rbc-atlas"
 PAGE_SIZE = 8
 MODES = {
     "Educational Atlas": ":material/menu_book: **Educational Atlas**  \nลักษณะเซลล์และบริบททางโลหิตวิทยา",
@@ -53,13 +54,7 @@ def info_block(icon: str, title: str, body: str, wide: bool = False) -> str:
     return f'<section class="{panel_class}"><h3>{symbol(icon)}{escape(title)}</h3>{body}</section>'
 
 
-def illustration_url(slug: str) -> str:
-    base = st.get_option("server.baseUrlPath").strip("/")
-    prefix = f"/{base}" if base else ""
-    return f"{prefix}/app/static/rbc-atlas/{slug}.webp"
-
-
-def show_entry(entry: AtlasEntry, is_reference: bool) -> None:
+def show_entry(entry: AtlasEntry, illustration: str, is_reference: bool) -> None:
     path = PLATES / f"{entry.slug}.webp"
     image_description = " ".join(entry.visible_features)
     references = "<ul>" + "".join(
@@ -69,9 +64,9 @@ def show_entry(entry: AtlasEntry, is_reference: bool) -> None:
     header = (
         f'<a class="atlas-back" href="#atlas-browse" target="_self">{symbol("arrow_upward")}กลับไปยังรายการภาพ</a>'
         '<header class="atlas-entry-header">'
-        f'<a class="atlas-enlarge" href="{illustration_url(entry.slug)}" target="_blank" rel="noopener noreferrer" '
+        f'<a class="atlas-enlarge" href="{illustration}" target="_blank" rel="noopener noreferrer" '
         f'aria-label="ขยายภาพ {escape(entry.name, quote=True)} ในแท็บใหม่">'
-        f'<img src="{illustration_url(entry.slug)}" alt="{escape(image_description, quote=True)}">'
+        f'<img src="{illustration}" alt="{escape(image_description, quote=True)}">'
         f'<span>{symbol("zoom_in")}ขยายภาพ</span></a>'
         '<div class="atlas-entry-intro">'
         f'<h2 id="atlas-detail" tabindex="-1">{escape(entry.name)}</h2>'
@@ -147,12 +142,13 @@ with browse, st.container(key="atlas_browse"):
         page = min(st.session_state.atlas_page, number_of_pages)
         start = (page - 1) * PAGE_SIZE
         visible = matches[start:start + PAGE_SIZE]
+        illustrations = {entry.slug: image_url(PLATES / f"{entry.slug}.webp", "image/webp") for entry in visible}
         selected = next((entry for entry in visible if entry.slug == st.session_state.atlas_selected), visible[0])
         st.session_state.atlas_selected = selected.slug
         with st.container(key="atlas_cards"):
             for entry in visible:
                 active = entry.slug == selected.slug
-                label = f"![]({illustration_url(entry.slug)}) **{entry.name}**  \n{entry.thai}"
+                label = f"![]({illustrations[entry.slug]}) **{entry.name}**  \n{entry.thai}"
                 if active:
                     label += " *(กำลังแสดงรายละเอียด)*"
                 st.button(label, key=f"atlas_pick_{entry.slug}", width="stretch",
@@ -173,7 +169,7 @@ with browse, st.container(key="atlas_browse"):
 
 if matches:
     with detail, st.container(key="atlas_detail", border=True):
-        show_entry(selected, mode == "AI Reference Atlas")
+        show_entry(selected, illustrations[selected.slug], mode == "AI Reference Atlas")
     focus_target = st.session_state.pop("atlas_focus_target", None)
     if focus_target in ("browse", "detail"):
         # A distinct script lets a second activation of the same card restore focus too.
