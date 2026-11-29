@@ -6,6 +6,8 @@ ThalLink is a Streamlit research prototype for thalassemia screening, PCR allele
 
 Use Python 3.12 and Git LFS for the bundled image segmentation checkpoint.
 
+If a deployment omits the Git LFS object, the first RBC analysis fetches the same checkpoint from this repository. The app verifies its SHA-256 and reuses the verified file on that worker. Image analysis runs on the app server.
+
 ```powershell
 git lfs install
 git clone https://github.com/Pongphan/thal_labconsult.git

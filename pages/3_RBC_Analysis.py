@@ -3,12 +3,14 @@
 import hashlib
 import inspect
 import pickle
+import tempfile
 from html import escape
 from pathlib import Path
 
 import streamlit as st
 from PIL import Image
 
+from thalab.model_weights import EXPECTED_SHA256, resolve_checkpoint
 from thalab.rbc_segmentation import (
     CLASS_COLORS, CLASS_NAMES, MODEL_PATH, PIPELINE_VERSION, UnsupportedPixelFormat, load_model, open_image, segment_image,
 )
@@ -24,9 +26,9 @@ hero("RBC Analysis", "แยกขอบเขตวัตถุและนั�
 
 
 @st.cache_resource(max_entries=1, show_spinner=False)
-def get_model(revision: tuple[int, int, int]):
-    """Reuse only the local model with the current weights and processing code."""
-    return load_model(MODEL_PATH)
+def get_model(revision: tuple[int | None, str, int]):
+    path = resolve_checkpoint(MODEL_PATH, Path(tempfile.gettempdir()) / "thallink-models")
+    return load_model(path)
 
 
 def preview_picture(picture, caption: str, alt: str) -> None:
@@ -71,10 +73,11 @@ sample_path = Path(__file__).resolve().parents[1] / "static" / "rbc-smear-sample
 sample_url = "https://commons.wikimedia.org/wiki/File:Human_Blood_Smear.png"
 source_name = None
 source_type = None
-revision = None
-if MODEL_PATH.is_file():
-    stats = MODEL_PATH.stat()
-    revision = (stats.st_mtime_ns, stats.st_size, PIPELINE_VERSION)
+try:
+    model_timestamp = MODEL_PATH.stat().st_mtime_ns
+except FileNotFoundError:
+    model_timestamp = None
+revision = (model_timestamp, EXPECTED_SHA256, PIPELINE_VERSION)
 
 with upload_col.container(border=True, key="rbc_upload_card"):
     st.markdown("### :material/cloud_upload: Upload Image")
@@ -120,12 +123,10 @@ if st.session_state.get("rbc_result_key") != result_key:
 
 with st.container(key="rbc_actions", horizontal_alignment="center"):
     run = st.button("วิเคราะห์ภาพ · Run Analysis", type="primary", icon=":material/play_arrow:",
-                    disabled=image is None or revision is None)
-    if revision is None:
-        st.error("ไม่พบไฟล์โมเดล model_weight/best.pt")
+                    disabled=image is None)
     if run:
         st.session_state.pop("rbc_segmentation", None)
-        with st.spinner("กำลังแยกขอบเขตวัตถุด้วย YOLO…"):
+        with st.spinner("กำลังเตรียมโมเดลและวิเคราะห์ภาพด้วย YOLO…"):
             try:
                 model = get_model(revision)
                 source = {
